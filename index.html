@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BJJ DataLab</title>
+<meta name="description" content="Match data from real BJJ tournaments. Positions, control time and finishes, every number traceable to a video timestamp.">
+<meta name="theme-color" content="#0b0e14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #11151e;
+    --panel-2: #161b26;
+    --line: #232a38;
+    --text: #e6e9ef;
+    --muted: #8b93a7;
+    --blue: #3b82f6;
+    --blue-soft: rgba(59,130,246,.14);
+    --green: #34d399;
+    --amber: #fbbf24;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: "Inter", system-ui, -apple-system, Segoe UI, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: var(--bg);
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 44px 44px;
+    background-position: -1px -1px;
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background: radial-gradient(ellipse at 50% 0%, transparent 0%, var(--bg) 70%);
+  }
+  .wrap { position: relative; z-index: 1; max-width: 880px; margin: 0 auto; padding: 56px 16px 40px; }
+  a { color: inherit; text-decoration: none; }
+  a:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+
+  .prompt { font-family: var(--mono); font-size: 14px; color: var(--green); margin-bottom: 18px; }
+  .prompt .path { color: var(--blue); }
+  .cursor { display: inline-block; width: 8px; height: 16px; background: var(--green); vertical-align: -3px; margin-left: 4px; }
+
+  h1 { font-size: clamp(38px, 8vw, 60px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; }
+  h1 span { color: var(--blue); }
+  .lede { margin-top: 18px; max-width: 620px; color: var(--muted); font-size: 18px; }
+  .lede strong { color: var(--text); font-weight: 600; }
+
+  section { margin-top: 56px; }
+  h2 { font-family: var(--mono); font-size: 14px; font-weight: 500; color: var(--muted); margin-bottom: 16px; }
+  h2 b { color: var(--blue); font-weight: 500; }
+
+  /* headline finding */
+  .headline { border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(135deg, var(--panel-2), var(--panel)); padding: 28px; }
+  .headline .big { font-size: clamp(44px, 10vw, 76px); font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+  .headline .big .vs { color: var(--muted); font-weight: 500; font-size: .45em; letter-spacing: 0; margin: 0 .3em; vertical-align: middle; }
+  .headline .big .lose { color: var(--muted); }
+  .headline p.claim { margin-top: 14px; font-size: 18px; max-width: 600px; }
+  .bars { margin-top: 26px; display: grid; gap: 12px; }
+  .bar { display: grid; grid-template-columns: 70px 1fr 56px; align-items: center; gap: 12px; font-family: var(--mono); font-size: 13px; }
+  .bar .label { color: var(--muted); }
+  .bar .track { height: 22px; background: #0a0d13; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 4px; }
+  .bar .val { text-align: right; }
+  .src { margin-top: 22px; padding-top: 16px; border-top: 1px dashed var(--line); font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+  /* finding cards */
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
+  .card .num { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+  .card .num.wip { color: var(--amber); font-size: 22px; }
+  .card p { color: var(--muted); font-size: 14.5px; }
+  .tag { align-self: flex-start; font-family: var(--mono); font-size: 11px; padding: 3px 8px; border-radius: 999px; border: 1px solid currentColor; }
+  .tag.ok { color: var(--green); }
+  .tag.wip { color: var(--amber); }
+
+  /* pipeline */
+  .pipe { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
+  .step { padding: 18px; border-right: 1px solid var(--line); }
+  .step:last-child { border-right: 0; }
+  .step .n { font-family: var(--mono); font-size: 12px; color: var(--blue); }
+  .step h3 { margin-top: 6px; font-size: 15px; font-weight: 600; }
+  .step p { margin-top: 4px; color: var(--muted); font-size: 13.5px; }
+
+  .rule { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; background: #07090d; padding: 18px 20px; font-family: var(--mono); font-size: 14px; }
+  .rule .c { color: var(--muted); }
+
+  /* subscribe */
+  .cta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  .cta p { color: var(--muted); max-width: 460px; }
+  .cta p strong { color: var(--text); }
+  .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn { font-family: var(--mono); font-size: 14px; font-weight: 700; padding: 12px 18px; border-radius: 8px; background: var(--blue); color: #fff; transition: filter .15s; }
+  .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); font-weight: 500; }
+  .btn:hover, .btn:focus-visible { filter: brightness(1.15); }
+  .btn.ghost:hover { border-color: var(--blue); color: var(--blue); filter: none; }
+
+  footer { margin-top: 56px; font-family: var(--mono); font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  footer a { text-decoration: underline; text-underline-offset: 3px; }
+
+  @media (max-width: 720px) {
+    .wrap { padding-top: 36px; }
+    .cards { grid-template-columns: 1fr; }
+    .pipe { grid-template-columns: 1fr 1fr; }
+    .step:nth-child(2) { border-right: 0; }
+    .step:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+    .headline { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <div class="prompt">datalab:<span class="path">~/findings</span>$ cat latest.md<span class="cursor" aria-hidden="true"></span></div>
+
+  <h1>BJJ <span>DataLab</span></h1>
+  <p class="lede">
+    Match data from real tournaments. I pull IBJJF livestreams, slice them into matches, and tag
+    <strong>positions, control time and finishes</strong>. Every number traces back to a video timestamp.
+  </p>
+
+  <section id="finding">
+    <h2><b>$</b> ./finding --latest</h2>
+    <div class="headline">
+      <div class="big">78s<span class="vs">vs</span><span class="lose">17s</span></div>
+      <p class="claim">Winners spent about 4.5× more time in dominant positions than the athletes they beat.</p>
+      <div class="bars" role="img" aria-label="Average dominant position time: winners 78.4 seconds, losers 17.4 seconds">
+        <div class="bar"><span class="label">winner</span><div class="track"><div class="fill" style="width:100%;background:var(--blue)"></div></div><span class="val">78.4s</span></div>
+        <div class="bar"><span class="label">loser</span><div class="track"><div class="fill" style="width:22.2%;background:#4b5468"></div></div><span class="val">17.4s</span></div>
+      </div>
+      <div class="src">
+        pilot · Indianapolis International Open IBJJF 2026 · day 1, mat 1 · 95 matches<br>
+        averages over matches where both athletes could be tracked with confidence (54%)
+      </div>
+    </div>
+  </section>
+
+  <section id="more">
+    <h2><b>$</b> ls ./findings</h2>
+    <div class="cards">
+      <div class="card">
+        <span class="tag ok">pilot</span>
+        <div class="num">67%</div>
+        <p>of matches were won by the athlete who held more dominant time. The other third dominated and still lost.</p>
+      </div>
+      <div class="card">
+        <span class="tag ok">pilot</span>
+        <div class="num">77 · 55 · 6</div>
+        <p>takedowns, guard passes and sweeps tagged across the same 95 matches.</p>
+      </div>
+      <div class="card">
+        <span class="tag wip">in progress</span>
+        <div class="num wip">Submissions</div>
+        <p>Which finishes actually end matches, collar chokes included. Published once every tap is verified on video.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2><b>$</b> cat pipeline.md</h2>
+    <div class="pipe">
+      <div class="step"><div class="n">01</div><h3>Ingest</h3><p>Full event livestreams, never highlight reels.</p></div>
+      <div class="step"><div class="n">02</div><h3>Slice</h3><p>AI finds each match's start and end and reads the scoreboard.</p></div>
+      <div class="step"><div class="n">03</div><h3>Tag</h3><p>A vision model labels positions, control time and events.</p></div>
+      <div class="step"><div class="n">04</div><h3>Verify</h3><p>Results checked against official brackets. Unknown stays unknown.</p></div>
+    </div>
+    <div class="rule"><span class="c"># methodology rule #1</span><br>if we can't trace it, we don't publish it.</div>
+  </section>
+
+  <section id="subscribe">
+    <h2><b>$</b> ./subscribe</h2>
+    <div class="cta">
+      <p>New findings go out in the newsletter first. <strong>One stat, one chart, a few sentences.</strong></p>
+      <div class="btns">
+        <a class="btn" href="https://gwendolynfaraday.substack.com/subscribe">subscribe()</a>
+        <a class="btn ghost" href="mailto:gwenfaraday@pm.me">contact</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>© 2026 BJJ DataLab</span>
+    <a href="https://gwenf.github.io">built by Gwen Faraday</a>
+  </footer>
+
+</main>
+</body>
+</html>
